@@ -31,6 +31,10 @@ public class EmailService {
     // Optional Brevo HTTP API key. Free hosts (e.g. Render free tier) block
     // outbound SMTP ports, so when this is set OTP mail goes over HTTPS instead.
     private final String brevoApiKey;
+    // Demo mode for free hosting with no mail provider: OTP is written to the
+    // server log instead of emailed. Off unless MAIL_LOG_ONLY=true.
+    @Value("${app.mail.log-only:false}")
+    private boolean logOnly;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public EmailService(JavaMailSender mailSender,
@@ -84,6 +88,10 @@ public class EmailService {
     }
 
     public void sendOtpEmail(String to, String otpCode, OtpPurpose purpose) {
+        if (logOnly) {
+            log.warn("MAIL_LOG_ONLY: OTP for {} ({}) is {}", to, purpose, otpCode);
+            return;
+        }
         if (brevoApiKey != null && !brevoApiKey.isBlank()) {
             sendViaBrevo(to, purpose.subject(), buildHtml(otpCode, purpose));
             return;
